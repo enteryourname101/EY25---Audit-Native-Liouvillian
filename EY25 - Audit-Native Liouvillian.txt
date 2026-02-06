@@ -1,0 +1,1688 @@
+﻿Chapter 25
+
+EY25: Audit-Native Liouvillian Laudit
+Canonical Operator Artifacts for QFC
+
+Enter Yourname
+
+Abstract
+This whitepaper defines the Audit-Native Liouvillian Laudit, a canonical
+superoperator artifact for deterministic, replayable evolution in QFC
+workflows. Unlike informal “dynamics” that depend on hidden solver
+choices, Laudit is specified as an auditable contract: its generator form,
+admissible parameter family, time discretization semantics, truncation
+schedule, and NumericModel are bound by SpecID and verified by cer-
+tificate.
+The core requirement is third-party verifiability. Independent verifiers
+MUST be able to reproduce the same evolution map (and the same audit
+transcript) from public inputs alone, including deterministic ordering,
+rounding, tie-break behavior, and failure codes. The artifact supports
+both state-side evolution (ρ 7→ Laudit(ρ)) and observable-side evolution
+(g 7→ L∗
+
+audit(g)), with explicit declaration of the chosen semantics.
+Laudit is designed to compose with the Canonical Spectral Filter F⋆(H) (EY23) and the Validity
+Penalty Operator V = C†C (EY24), enabling workflows where filtering, validity, and evolution are
+all audit-native: not narrative, but checkable operator-level artifacts with explicit interoperability
+predicates.
+
+1 Motivation, Scope, and Design Goals
+
+1.1 Motivation: Dynamics Are Where Ambiguity Hides
+
+In operator-centric systems, the most damaging ambiguity rarely sits in the definition of an
+operator. It sits in how the operator is used over time. Two implementations may claim to evolve
+the same state with the same generator, yet differ due to:
+
+• solver choices (adaptive steps, hidden tolerances, iteration caps),
+• non-deterministic reductions (parallel summation order, GPU warp scheduling),
+• uncommitted randomness (seeds, stochastic sampling),
+• and implicit boundary/truncation behavior.
+
+Such ambiguity collapses auditability. A third party cannot reproduce results, and “correctness”
+becomes a social claim.
+EY25 defines an explicit remedy: Laudit, an audit-native Liouvillian—a superoperator whose
+meaning is bound by SpecID, whose evaluation is deterministic under a declared NumericModel,
+and whose execution produces a replayable transcript.
+
+
+
+1.2 What This Whitepaper Defines
+
+EY25 defines:
+• the Audit-Native Liouvillian artifact Laudit,
+• admissible generator families and canonical parameterizations,
+• evolution semantics (state-side vs observable-side) and their SpecID binding,
+• deterministic discretization and truncation protocols,
+• certificate payload and verifier checks for replay and acceptance,
+• and minimal interoperability declarations with EY23 (CSF) and EY24 (VPO), and option-
+
+ally EY29/EY28.
+Unless explicitly overridden, suite conventions (SpecID, NumericModel, certificate schema, interop
+vocabulary) follow EY22.
+
+1.3 Scope
+
+In-scope.
+• Deterministic superoperator evolution under a declared generator and protocol.
+• Replayable transcripts: the verifier can confirm the published evolution is the one implied
+
+by SpecID.
+• Explicit failure modes for non-convergence, domain mismatch, or protocol violations.
+• Composition with EY23/EY24 via explicit ordering and compatibility predicates.
+
+Out-of-scope.
+• Claims that the chosen dynamics correspond to the true physical evolution of a system.
+• Claims of universal stability, security, or robustness beyond declared checks.
+• “Implicit solvers”: any method that depends on hidden adaptive behavior or uncommitted
+
+heuristics.
+• Full numerical analysis of all integrators; EY25 standardizes auditability, not the entire
+
+theory of time stepping.
+
+1.4 Interpretation: What Laudit Does
+
+Laudit is a superoperator that advances either:
+• a state object (density operator) ρ, or
+• an observable/statistic g in a dual picture.
+
+State-side (Schrödinger picture).
+
+ρ 7→ E∆t(ρ), where E∆t is induced by Laudit.
+
+594
+
+
+
+Observable-side (Heisenberg picture).
+
+g 7→ E∗
+∆t(g).
+
+Rule. The SpecID MUST declare which picture is used. A workflow that fails to declare the
+picture MUST be rejected as ambiguous.
+
+1.5 Design Goals (Normative)
+
+G1: Auditability by Construction
+
+The evolution map MUST be reproducible from public inputs alone. Every choice that can
+change the output (step schedule, truncation schedule, rounding, aggregation order) MUST be
+bound by SpecID or committed by hash.
+
+G2: Deterministic Replay and Transcript
+
+Running the same evolution under the same SpecID and inputs MUST yield the same transcript
+and outputs across verifiers. Transcript hashing MUST be supported as a publication primitive.
+
+G3: Explicit Generator Semantics
+
+Laudit MUST be defined via an explicit generator family (e.g. commutator form, Lindblad-like
+form, or declared operator-field form), not via a black-box simulator.
+
+G4: Controlled Dissipation (Disipace jen do povolených subprostorů)
+
+If dissipation is present, it MUST be explicitly restricted to declared subspaces or channels. No
+hidden “numerical damping” is permitted.
+
+G5: Composability With Validity and Filtering
+
+Laudit SHOULD compose with:
+• EY24 validity penalties V = C†C (validity propagation),
+• EY23 spectral filters F⋆(H) (probe/evolve/probe workflows),
+
+under explicit ordering and interop predicates (EY22 Chapter 6).
+
+G6: Conservative Baseline Profile
+
+EY25 MUST provide a baseline profile (LIOUV-0) that is simple enough to verify by third
+parties, even if slower. Optimized profiles may exist, but the baseline sets the canonical meaning
+for “audit-native evolution”.
+
+1.6 Chapter Summary
+
+This chapter motivated Laudit as a remedy to solver ambiguity and defined EY25 scope and
+design goals: auditability by construction, deterministic replay with transcript, explicit gen-
+
+595
+
+
+
+erator semantics, controlled dissipation, and composability with EY23/EY24 under declared
+interoperability rules.
+Chapter 2 next gives the normative artifact definition and SpecID binding for EY25: generator
+families, admissible parameterizations, discretization semantics, NumericModel requirements,
+certificate payload, and verifier checks.
+
+2 Normative Definition and SpecID Binding
+
+2.1 Conformance to EY22
+
+EY25 inherits Vol. No. IV conventions from EY22:
+• SpecID binding (EY22 Chapter 3),
+• NumericModel determinism (EY22 Chapter 4),
+• certificate schema and verifier checks (EY22 Chapter 5, Appendix A.1),
+• interoperability vocabulary (EY22 Chapter 6).
+
+Any deviation MUST be explicitly stated in SpecIDEY25.
+
+2.2 Core Objects
+
+Core. The EY25 artifact is a superoperator (or a generator that induces a superoperator)
+acting on a declared space.
+An EY25 instance consists of:
+
+• a declared evolution picture Pic ∈ {state, observable},
+• a generator specification G (which may reference operators such as H, V , or a channel set),
+• a deterministic discretization protocol producing a step map E∆t,
+• and the audit transcript contract that binds execution to public inputs.
+
+Notation. We use Laudit to denote the auditable evolution contract. Depending on Pic, it
+induces either:
+
+ρ 7→ E∆t(ρ) or g 7→ E∗
+∆t(g).
+
+2.3 Artifact Definition
+
+Definition 2.1 (Audit-Native Liouvillian Artifact). An EY25 artifact instance is a tuple:
+
+Laudit := (Pic, G, Disc, Trunc, NumericModel),
+
+together with a certificate πLIOUV that proves:
+• G is admissible under the declared generator family AG,
+• Disc deterministically defines E∆t (or a multi-step schedule),
+• Trunc deterministically defines finite representations at required scales,
+• and the published transcript commitments match replay under NumericModel.
+
+596
+
+
+
+Rule (no implicit solver). No hidden adaptivity is permitted. Any step-size schedule,
+stopping rule, or tolerance is part of SpecID.
+
+2.4 Generator Families (High-Level)
+
+EY25 standardizes three generator families. A SpecID MUST select exactly one family, or define
+a finite union with deterministic tie-break across families.
+
+Family G1: Commutator (Unitary) Generator
+
+Form. State-side:
+GG1 : L(ρ) := −i[H, ρ].
+
+Observable-side:
+L∗(g) := i[H, g].
+
+Use. Audit-native unitary evolution in a declared truncation calculus.
+
+Family G2: Lindblad-Like (Controlled Dissipation) Generator
+
+Form. State-side:
+∑K (
+
+L(ρ) := −i[H, ρ] + 1 )
+LkρL
+
+†
+k − 2{L
+
+†
+kLk, ρ} ,
+
+k=1
+
+with {A,B} = AB +BA.
+
+Controlled dissipation contract. Dissipation is permitted only via the declared channel set
+{Lk} and only into declared subspaces/channels.
+
+Family G3: Audit-Penalty (Validity-Coupled) Generator
+
+Idea. Couple evolution to validity enforcement via EY24:
+
+V := C†C.
+
+EY25 allows a canonical coupling term, e.g. additive penalty in the generator or validity-weighted
+damping.
+
+Example forms (non-exclusive).
+• Hamiltonian augmentation: H ′ := H + λV , then use G1 or G2 with H ′.
+• Validity damping channel: include a channel LV := √γ C inside G2.
+
+Rule. Any reference to EY24 MUST include compatibility predicates in Interop and MUST
+bind to EY24 SpecID.
+
+2.5 Discretization Semantics Disc
+Disc defines how the generator becomes a step map E∆t.
+
+597
+
+
+
+Disc Component (required)
+
+Disc := (StepType, ∆t, Schedule, Order, RoundingPolicy, StopRule).
+
+Rule. Disc MUST be fully explicit. ∆t and the schedule (number of steps, time horizon) MUST
+be fixed or derived deterministically from committed public inputs.
+
+Allowed Step Types (Baseline Set)
+
+EY25 permits at minimum:
+• D1: Euler (first order): ρn+1 = ρn + ∆tL(ρn)
+• D2: RK2 / midpoint (second order) with explicit formula and fixed evaluation order
+• D3: Trotter product for commutator generators with fixed factorization rule
+
+Normative note. Higher-order integrators MAY be defined by future profiles, but must remain
+deterministic and transcript-replayable.
+
+2.6 Truncation Semantics Trunc
+Trunc binds how infinite objects are represented finitely for verification.
+
+Trunc Component (required).
+Trunc := (Basis, CutRule, BoundaryRule, {Nℓ}, CrossNPolicy).
+
+This reuses EY22 truncation vocabulary.
+
+Rule. If truncation is used, the required truncation levels {Nℓ} MUST be fixed in SpecID and
+MUST be used consistently for transcript commitments.
+
+2.7 Transcript Contract
+
+Audit-native evolution requires publishing a transcript commitment.
+
+Transcript. A transcript is an ordered sequence of scalar commitments (or hashes) that bind
+the evolution: ( )
+
+Tx := Tx0,Tx1, . . . ,TxT ,
+
+where each Txn commits to the state/observable representation at step n (or to declared
+summaries).
+
+Rule. The SpecID MUST declare what is committed per step:
+• full state hash,
+• or canonical spectral summaries,
+• or bucketed invariants,
+
+and the canonical serialization used.
+
+598
+
+
+
+Replay rule. If replay under NumericModel does not reproduce the transcript commitments,
+the verifier MUST return FAIL_NONDETERMINISM.
+
+2.8 SpecID for EY25
+
+ArtifactType. For EY25:
+ArtifactType = LIOUV.
+
+SpecID components (EY25 binding). The full SpecID tuple is:
+SpecIDEY25 := (LIOUV, Pic, G, AG, Disc, Trunc, NumericModel, TranscriptSpec, Cert, Interop, Version).
+
+Pic (required)
+
+Pic ∈ {state, observable} MUST be declared.
+
+G and AG (required)
+
+G is the generator instance; AG defines the admissible family and membership checks. Even if G
+is provided, AG MUST exist to prevent arbitrary hidden generators.
+
+Disc and Trunc (required)
+
+As defined above; fully explicit and deterministic.
+
+TranscriptSpec (required)
+
+TranscriptSpec MUST define:
+• what per-step commitments are required,
+• the hashing/serialization rules,
+• and any permitted compression (e.g. summary-only) and its invariants.
+
+NumericModel (required)
+
+NumericModel MUST include rounding/ordering rules sufficient to make Disc, Trunc, and
+transcript commitments deterministic.
+
+Cert, Interop, Version (required)
+
+Cert binds verifier checks; Interop binds compatibility predicates; Version binds meaning and
+MUST change if any component changes.
+
+2.9 Deterministic Outcomes
+
+EY25 verification MUST return:
+{ACCEPT,REJECT} ∪ {FAIL_∗},
+
+and MUST support at minimum:
+
+599
+
+
+
+• FAIL_DOMAIN_MISMATCH
+• FAIL_DISC_MISMATCH
+• FAIL_TRUNC_MISMATCH
+• FAIL_TRANSCRIPT_MISMATCH
+• FAIL_NONDETERMINISM
+• FAIL_CONSTRAINT
+
+2.10 Chapter Summary
+
+This chapter defined EY25 as an audit-native evolution artifact: a declared generator family,
+explicit discretization semantics, explicit truncation semantics, and a transcript contract for
+deterministic replay. It fixed the SpecID binding for EY25 and introduced minimal failure codes.
+Chapter 3 next defines admissible generator families AG in detail: canonical parameteriza-
+tions, membership checks, controlled dissipation restrictions, and baseline profiles for verifiable
+evolution.
+
+3 Admissible Generator Families AG: Canonical Classes for G
+
+3.1 Purpose of AG
+
+The generator specification G is the semantic core of Laudit. If G is underspecified, auditability
+collapses: the same name can hide different channel sets, different coupling constants, or different
+boundary behavior. Therefore AG is normative: it defines what generator instances are admissible
+and how they are encoded and checked.
+
+Rule. A generator G is admissible only if:
+• it belongs to a declared generator class,
+• it has a canonical parameterization (encoding),
+• its parameter bounds are explicit,
+• and membership is checkable deterministically under NumericModel.
+
+3.2 Canonical Representation and Encoding
+
+Rule (canonical encoding). Every G ∈ AG MUST have a canonical representation that can
+be serialized and compared lexicographically (EY22 Appendix A.1). This canonical encoding
+MUST be used by TieBreak whenever a selection rule is enabled in an EY25 profile.
+
+Required encoding fields. The canonical encoding MUST include:
+• GenClassID identifying the generator family (G1/G2/G3),
+• a parameter tuple θG in a fixed order,
+• references (or commitments) to any operators used (e.g. H, V , C, {Lk}),
+• explicit bounds and discretization-relevant constants.
+
+600
+
+
+
+3.3 Generator Classes
+
+EY25 defines three canonical generator classes. A SpecID MUST select exactly one, or define a
+finite union with deterministic tie-break across classes.
+
+Class G1: Commutator (Unitary) Generator
+
+Form.
+GG1 := (H), L(ρ) = −i[H, ρ], L∗(g) = i[H, g].
+
+Canonical parameters.
+
+θG1 := (HRef, Pic, UnitsSpec, BoundaryPolicy).
+
+HRef MUST be either:
+• a canonical encoding of H in the declared truncation calculus, or
+• a hash commitment to the full H object, together with a deterministic truncation map
+H 7→ HN .
+
+Membership restrictions.
+• H MUST be declared self-adjoint under the chosen AdjointSpec (or an explicit HermitSpec).
+• If truncation is used, the sequence HN MUST be deterministically defined.
+
+Use cases. Audit-native unitary evolution and deterministic replay baselines.
+
+Class G2: Lindblad-Like Generator with Controlled Dissipation
+
+Form.
+GG2 := (H, {Lk}Kk=1),
+
+∑K (
+L(ρ) := −i[H, ρ] + 1 )
+
+LkρL
+†
+k − 2{L
+
+†
+kLk, ρ} .
+
+k=1
+
+Canonical parameters.
+
+θG2 := (HRef, {Lk}Kk=1, K, ChannelOrderRule, DissipationPolicy).
+
+Controlled dissipation policy (normative). DissipationPolicy MUST specify:
+• allowed channel families (e.g. local stencils only, sparse-only, validity-derived only),
+• allowed target subspaces (a declared projector P or index region),
+• and a deterministic bound on total dissipation strength (e.g. ∑k ∥Lk∥2 ≤ BL).
+
+601
+
+
+
+Membership restrictions.
+• K MUST be finite and bounded: 1 ≤ K ≤ Kmax.
+• Each channel Lk MUST belong to a declared admissible family (local/stencil/sparse class)
+
+with explicit bounds.
+• Channel ordering MUST be canonical (e.g. lexicographic by encoding), to prevent permu-
+
+tation ambiguity.
+
+Use cases. Audit-native dissipative dynamics with explicit, checkable dissipation channels.
+
+Class G3: Validity-Coupled (Penalty/Audit) Generator
+
+Idea. Couple evolution to validity enforcement as a first-class contract. The generator references
+EY24 artifacts and binds to their SpecID.
+
+Canonical instances. EY25 permits two canonical coupling patterns:
+
+(G3a) Hamiltonian augmentation.
+
+H ′ := H + λV, V = C†C,
+
+then use G1 or G2 with H ′.
+
+(G3b) Validity-induced damping channel. Introduce a channel derived from C:
+
+LV := √γ C,
+
+and include LV in the Lindblad channel set.
+
+Canonical parameters.
+
+θG3 := (HRef, EY24Ref, CouplingType ∈ {aug,damp}, λ, γ, OrderRule).
+
+Membership restrictions (normative).
+• EY24Ref MUST bind to a full EY24 SpecID and certificate hash (or its canonical commit-
+
+ment).
+• Coupling constants λ, γ MUST be bounded and quantized (fixed-point grid) to prevent
+
+tuning smuggling.
+• If CouplingType = aug, then addition H + λV MUST be defined in the declared calculus
+
+and truncation policy.
+• If CouplingType = damp, then C MUST be admissible under EY24 and channel inclusion
+
+MUST satisfy G2 dissipation bounds.
+
+Use cases. Validity-propagating dynamics where “audit” and “validity” are not external
+narratives but generator-level objects.
+
+602
+
+
+
+3.4 Parameter Bounds (Anti-Smuggling Requirement)
+
+Rule. Every generator class MUST include explicit bounds sufficient to prevent hidden tuning.
+At minimum:
+
+• bounded channel count Kmax (for G2/G3b),
+• bounded coupling constants (e.g. λ ∈ [−Λ,Λ], γ ∈ [0,Γ]) on a quantized grid,
+• bounded operator magnitudes by declared norm proxy,
+• and a finite reference universe for any external IDs (committed by hash if external).
+
+If bounds are omitted, the generator family MUST be treated as non-canonical and verification
+MUST reject.
+
+3.5 Baseline Generator Profile (LIOUV-0)
+
+EY25 defines a conservative baseline generator profile intended for universal auditability.
+
+LIOUV-0. Unless overridden, the baseline AG is:
+
+AG,LIOUV-0 := G1 (Commutator Generator)
+
+with:
+• explicit HRef encoding or hash commitment with deterministic truncation,
+• no dissipation channels,
+• and a simple, fully explicit discretization profile (defined in Chapter 4).
+
+Normative note. LIOUV-0 is intentionally conservative: it provides a clean reference baseline
+for deterministic replay. Later profiles may enable G2/G3 with controlled dissipation and validity
+coupling.
+
+3.6 Membership Check Procedure
+
+For any chosen generator class, the certificate MUST include a membership check routine:
+• parse canonical encoding of G,
+• verify generator class ID and parameter tuple correctness,
+• verify bounds (channel count, magnitudes, coupling constants),
+• verify ordering rules (canonical channel ordering),
+• verify any external commitments (EY24Ref hashes, operator encodings),
+• return deterministic failure if violated.
+
+3.7 Chapter Summary
+
+This chapter defined admissible generator families AG for EY25: (G1) commutator/unitary
+generators, (G2) Lindblad-like generators with controlled dissipation, and (G3) validity-coupled
+
+603
+
+
+
+generators referencing EY24. It imposed explicit parameter bounds to prevent tuning smuggling,
+defined a conservative baseline profile LIOUV-0, and specified deterministic membership checks.
+Chapter 4 next defines discretization and transcript semantics in detail: allowed step types,
+deterministic schedules, ordering/rounding rules, transcript commitments, and failure modes for
+non-convergence or protocol violation.
+
+4 Discretization, Transcript Semantics, and Deterministic Re-
+play
+
+4.1 Purpose
+
+EY25 is not “a differential equation”; it is a contract that deterministically produces an evolution
+map and a replayable transcript. This chapter fixes:
+
+• allowed discretization step types and their evaluation order,
+• deterministic schedule semantics (time horizon, step count, rounding),
+• transcript commitments (what is hashed per step and how),
+• and deterministic failure codes for divergence, overflow, or protocol violation.
+
+Rule. Any unspecified solver freedom is forbidden. If a method uses tolerances, iteration caps,
+or adaptive steps, those MUST be explicit and deterministic and MUST appear in SpecID.
+
+4.2 Time and Schedule Binding
+
+Schedule Object
+
+EY25 defines a schedule object:
+
+Schedule := (T, ∆t, Nsteps, GridRule),
+
+where T is the total time horizon, ∆t is the step size, and Nsteps is the number of steps.
+
+Rule (two-of-three binding). The SpecID MUST fix any two of (T,∆t,Nsteps), and the
+third MUST be derived deterministically. If the derived value is not an integer where required,
+the verifier MUST return FAIL_DISC_MISMATCH.
+
+GridRule. GridRule MUST specify:
+• rounding policy (floor/ceil/nearest) for derived values,
+• whether endpoints are included,
+• and whether a final partial step is permitted (default: forbidden).
+
+4.3 Allowed Step Types (Normative Baseline Set)
+
+Let Φ(ρ) ≡ L(ρ) (or Φ(g) ≡ L∗(g) in observable picture). All step types below MUST specify
+deterministic evaluation order.
+
+604
+
+
+
+D1: Forward Euler (Explicit)
+
+State-side.
+ρn+1 := ρn + ∆tΦ(ρn).
+
+Observable-side.
+gn+1 := gn + ∆tΦ(gn).
+
+Normative note. Euler is included because it is trivially replayable. Stability is not guaranteed;
+failure modes are explicit.
+
+D2: RK2 / Midpoint (Explicit)
+
+State-side.
+
+k1 := Φ(ρn), ρ̃ := ρn + ∆t
+2 k1, k2 := Φ(ρ̃), ρn+1 := ρn + ∆t k2.
+
+All intermediate rounding and canonical serialization steps MUST be specified in NumericModel.
+
+D3: Fixed-Rule Trotter Product (For Commutator Generators)
+
+For G1 (commutator) generators, a Trotter step may be defined by a declared factorization:
+∑J
+
+H = H(j),
+j=1
+
+with a canonical order of terms. A first-order Trotter step is:
+∏J
+
+U∆t ≈ exp(−i∆tH(j)),
+j=1
+
+and:
+ρn+1 := U∆t ρn U
+
+†
+∆t.
+
+Rule. If D3 is used, the exponential approximation method MUST be fixed and deterministic
+(e.g. fixed-degree Padé with fixed scaling rule and explicit rounding). “Library expm” without a
+pinned algorithm is forbidden.
+
+4.4 Rounding and Canonicalization Within a Step
+
+To guarantee replayability, NumericModel MUST define when values are canonicalized.
+
+Canonicalization points. A canonicalization point is a step-local boundary at which the
+object is serialized and rounded according to NumericModel. EY25 requires at minimum:
+
+• canonicalize after each step output (ρn+1 or gn+1),
+• canonicalize any intermediate object that is included in transcript commitments.
+
+Rule. If two implementations canonicalize at different points, they are different artifacts unless
+the SpecID declares CanonPoints explicitly and identically.
+
+605
+
+
+
+4.5 Transcript Semantics
+
+TranscriptSpec
+
+EY25 defines:
+
+TranscriptSpec := (CommitType, CommitRule, HashAlg, SerializeRule, CommitRate).
+
+CommitType (examples).
+• full-state: commit hash of full canonical encoding of ρn (or gn),
+• summary: commit hash of declared summary vector (spectral moments, traces, bucketed
+
+invariants),
+• hybrid: periodic full-state commitments plus per-step summaries.
+
+CommitRate. CommitRate MUST be explicit:
+
+CommitRate ∈ {every step, every m steps, schedule list}.
+
+Rule. If summary commitments are used, the summary function MUST be deterministic and
+MUST be sufficient to detect protocol deviation as declared by SpecID. Otherwise the artifact
+MUST not claim audit-native replay for full trajectories.
+
+Transcript Generation
+
+Let Enc(·) be canonical encoding and Hash(·) be( the decla)red hash. Then:
+
+Txn := Hash Enc(Xn) ,
+
+where Xn is either the full object or the declared summary, per TranscriptSpec.
+
+Rule (chain binding). Optionally, EY25 allows chained commitments:
+
+Txn := Hash(Txn−1 ∥ Enc(Xn)),
+
+but the choice MUST be fixed in TranscriptSpec.
+
+4.6 Deterministic Failure Modes During Evolution
+
+Evolution must fail deterministically when required invariants are violated.
+
+Required failure codes
+
+At minimum, EY25 MUST define:
+• FAIL_DISC_MISMATCH: schedule cannot be derived deterministically or violates
+
+GridRule.
+• FAIL_TRUNC_MISMATCH: truncation calculus is inconsistent across steps or across
+
+required N .
+
+606
+
+
+
+• FAIL_DOMAIN_MISMATCH: generator action not defined on current object under
+Calc/AdjointSpec.
+
+• FAIL_OVERFLOW: numeric overflow/NaN/Inf appears where forbidden by Numeric-
+Model.
+
+• FAIL_DIVERGENCE: declared norm proxy exceeds bound Bdiv (if divergence bound
+enabled).
+
+• FAIL_NONDETERMINISM: replay produces different intermediate values or tran-
+script commitments.
+
+• FAIL_TRANSCRIPT_MISMATCH: transcript commitments do not match replay.
+
+Optional divergence bound
+
+EY25 may include an optional bound:
+
+∥Xn∥proxy ≤ Bdiv ∀n,
+
+where ∥·∥proxy is fixed in NumericModel. If enabled and violated, return FAIL_DIVERGENCE.
+
+4.7 Deterministic Replay Definition
+
+Definition 4.1 (Deterministic Replay). An EY25 instance is replay-deterministic if, for any
+verifier executing the declared Disc, Trunc, and NumericModel on the same public inputs, the
+produced transcript (Txn) and outputs (Xn) match exactly (or within declared tolerance at
+declared canonicalization points).
+
+Rule. An EY25 artifact MUST NOT claim replay determinism unless TranscriptSpec and
+NumericModel jointly fix all non-deterministic degrees of freedom (ordering, rounding, parallel
+reduction, and any randomness).
+
+4.8 Chapter Summary
+
+This chapter fixed discretization semantics for audit-native evolution: schedule binding, allowed
+step types with deterministic evaluation order, canonicalization points, transcript commitment
+rules, and deterministic failure modes for divergence or protocol violation. It also defined
+deterministic replay as the central correctness notion for Laudit.
+Chapter 5 next specifies the certificate payload πLIOUV and verifier checks: membership of the
+generator, correctness of the discretization protocol, correctness of transcript commitments, and
+interoperability checks when composing with EY23/EY24/EY29/EY28.
+
+5 Certificate and Verifier: Replay, Commitments, and Accep-
+tance
+
+5.1 Purpose
+
+EY25 publishes evolution as an auditable contract. This chapter specifies:
+• the certificate payload πLIOUV required to publish an EY25 instance,
+
+607
+
+
+
+• the deterministic verifier checks that accept or reject the instance,
+• transcript commitments and replay rules,
+• and required failure codes.
+
+EY25 certificates conform to EY22 certificate conventions (EY22 Chapter 5, Appendix A.1) and
+add EY25-specific fields and checks.
+
+5.2 Certificate Object πLIOUV
+
+Rule. An EY25 instance MUST be published with a certificate πLIOUV that includes, at
+minimum, the following canonical content.
+
+Header (required)
+
+• artifact type: LIOUV
+
+• artifact symbol: Laudit
+
+• SpecID short form and full SpecID tuple
+• version identifier
+
+SpecID (required)
+
+The full SpecID tuple MUST be embedded:
+
+(LIOUV, Pic, G, AG, Disc, Trunc, NumericModel, TranscriptSpec, Cert, Interop, Version).
+
+Inputs (required)
+
+Inputs MUST include:
+• canonical encoding (or commitment) of G and all referenced operators/channels (e.g. H,
+{Lk}, EY24Ref),
+
+• AG family definition and membership check ID,
+• full Disc and Trunc objects (including schedule constants and truncation levels),
+• full NumericModel (rounding, ordering, tolerances, canonicalization points),
+• full TranscriptSpec (commit type, hash, serialization, commit rate),
+• public initial condition X0 (or its commitment and reconstruction rule),
+• any public inputs used to derive schedule or truncation parameters (seed, dataset IDs, basis
+
+IDs), committed by hash if external.
+
+Outputs (required)
+
+Outputs MUST include:
+• transcript commitments Tx = (Tx0, . . . ,TxT ) for all required commitment points,
+• final output object XT (or its commitment),
+
+608
+
+
+
+• any declared summaries (trace, norms, spectral moments) that are committed or used for
+checks,
+
+• output hashes for G, Disc, Trunc, NumericModel, TranscriptSpec, and the transcript itself.
+
+Checks (required)
+
+The certificate MUST list check IDs and what each check verifies, grouped as:
+• structural and SpecID checks,
+• generator membership and feasibility checks,
+• discretization protocol checks,
+• truncation checks,
+• transcript/replay checks,
+• interoperability checks (if claimed).
+
+Commitments (required if external objects exist)
+
+All external objects (basis definitions, operator encodings too large to inline, channel catalogs,
+transcripts, code snapshots) MUST be committed by hash according to EY22 Appendix A.1.
+
+5.3 Verifier Contract
+
+A verifier takes (πLIOUV) and deterministically returns:
+
+{ACCEPT, REJECT} ∪ {FAIL_∗}.
+
+Rule. The verifier MUST NOT require trust in producer identity, informal descriptions, or
+uncommitted external resources.
+
+5.4 Required Verifier Checks (Normative)
+
+This section enumerates the minimal checks required for EY25 acceptance.
+
+L1: Structural Validity (CCE)
+
+• parse canonical certificate encoding (EY22 CCE rules),
+• reject malformed encodings, duplicate keys, non-canonical numbers,
+• confirm required fields exist.
+
+Failure: REJECT_MALFORMED.
+
+L2: SpecID Completeness and Consistency
+
+• SpecID tuple is present and complete,
+• ArtifactType = LIOUV,
+
+609
+
+
+
+• Pic is declared,
+• Disc, Trunc, NumericModel, TranscriptSpec present.
+
+Failure: REJECT_SPECID_MISSING, REJECT_SPECID_MISMATCH.
+
+L3: No Hidden Inputs
+
+• G and all referenced operators/channels are provided or committed,
+• any derivations (schedule/truncation) depend only on public committed inputs,
+• no undeclared randomness is used.
+
+Failure: REJECT_HIDDEN_INPUT, FAIL_HASH_MISMATCH.
+
+L4: Generator Membership and Bounds
+
+Verify G ∈ AG deterministically:
+• parse canonical encoding of G,
+• verify generator class ID (G1/G2/G3),
+• verify parameter bounds (channel count, magnitudes, coupling constants on quantized
+
+grids),
+• verify canonical ordering rules (e.g. channels lex-sorted by encoding),
+• verify any referenced EY24Ref binds to full EY24 SpecID and commitment.
+
+Failure: FAIL_CONSTRAINT.
+
+L5: Discretization Protocol Check
+
+• derive schedule values from SpecID (two-of-three rule),
+• verify GridRule and rounding policy,
+• verify step type is allowed and all evaluation order is declared,
+• verify canonicalization points are declared and consistent with NumericModel.
+
+Failure: FAIL_DISC_MISMATCH or FAIL_NONDETERMINISM.
+
+L6: Truncation Protocol Check
+
+• verify Trunc object is complete (Basis, CutRule, BoundaryRule, required Nℓ),
+• verify truncation maps for referenced operators (e.g. H 7→ HN ) are deterministic,
+• verify CrossNPolicy if multiple truncation levels are used.
+
+Failure: FAIL_TRUNC_MISMATCH.
+
+610
+
+
+
+L7: Step Execution Replay (Deterministic)
+
+Run the declared protocol from X0 for all required steps:
+• execute the step type with deterministic evaluation order,
+• apply canonicalization at declared points,
+• compute per-step commitments per TranscriptSpec.
+
+Rule. If the verifier cannot execute within declared constraints (e.g. domain mismatch), it
+MUST fail deterministically.
+Failures:
+
+• FAIL_DOMAIN_MISMATCH if generator action not defined,
+• FAIL_OVERFLOW if NaN/Inf/overflow occurs where forbidden,
+• FAIL_DIVERGENCE if divergence bound is enabled and violated,
+• FAIL_NONDETERMINISM if replay differs at declared canonicalization points.
+
+L8: Transcript Commitment Check
+
+Compare replayed commitments to the published transcript:
+
+Tx(replay)
+n =? Tx(published)
+
+n for all required n.
+
+Failure: FAIL_TRANSCRIPT_MISMATCH.
+
+L9: Optional Invariant Checks (If Declared)
+
+If SpecID declares invariant checks (trace preservation, positivity preservation, contractive bounds,
+etc.), the verifier MUST check them. Failures use: FAIL_INVARIANT or a more specific
+code if declared.
+
+L10: Interop Checks (Only if Claimed)
+
+If the certificate claims interoperability with EY23/EY24/EY29/EY28, the verifier MUST
+evaluate the declared compatibility predicates under shared NumericModel and declared calculus
+(EY22 Chapter 6). Failure: FAIL_COMPAT_PREDICATE (or the specific EY22 interop
+failure code).
+
+5.5 Required Failure Codes
+
+EY25 MUST support at minimum:
+• REJECT_MALFORMED
+• REJECT_SPECID_MISSING
+• REJECT_SPECID_MISMATCH
+• REJECT_HIDDEN_INPUT
+• FAIL_HASH_MISMATCH
+
+611
+
+
+
+• FAIL_DISC_MISMATCH
+• FAIL_TRUNC_MISMATCH
+• FAIL_DOMAIN_MISMATCH
+• FAIL_OVERFLOW
+• FAIL_DIVERGENCE
+• FAIL_NONDETERMINISM
+• FAIL_TRANSCRIPT_MISMATCH
+• FAIL_CONSTRAINT
+• FAIL_COMPAT_PREDICATE
+• FAIL_INVARIANT
+
+5.6 Chapter Summary
+
+This chapter specified the EY25 certificate payload πLIOUV and the deterministic verifier checks
+required to accept an audit-native evolution instance. It fixed checks for generator admissi-
+bility, discretization protocol correctness, truncation correctness, replay execution, transcript
+commitment matching, and interoperability predicates when claimed.
+Chapter 6 next defines interoperability declarations (mini) for EY25: explicit composition
+rules with EY23 filtering and EY24 validity penalties, and optional compositions with EY29
+coarse-grain reduction and EY28 transport across regimes.
+
+6 Interop Declarations (Mini): Composition with EY23/EY24/EY29/EY28
+
+6.1 Purpose
+
+This chapter instantiates EY22 interoperability rules (EY22 Chapter 6) for EY25. It defines
+minimal compatibility predicates for composing the Audit-Native Liouvillian Laudit with:
+
+• EY23 (CSF) Canonical Spectral Filter F⋆(H),
+• EY24 (VPO) Validity Penalty Operator V = C†C,
+• EY29 (CGR) Coarse-Grain Reduction R,
+• EY28 (INTW) Regime Transport T1→2.
+
+Rule. If an EY25 instance claims interoperability beyond what is stated here, it MUST
+introduce additional compatibility predicates inside its Interop SpecID component and MUST
+remain checkable under NumericModel.
+
+6.2 Interop Component (EY25)
+
+EY25 declares the following baseline composition forms (EY22 C1–C5):
+InteropEY25 := {C4,C1},
+
+i.e. superoperator action (C4) and algebraic composition at the generator/observable level (C1).
+Coarse-grain (C3) and transport (C2) are supported only via explicit predicates below.
+
+612
+
+
+
+6.3 Compatibility Predicates
+
+All compatibility predicates below are deterministic booleans under the declared NumericModel(s).
+
+LIOUV↔CSF: Filter–Evolve–Filter Workflows
+
+The canonical pattern is:
+
+X −−Fi−lt−er→ X ′ −−L−au−d−it→ X ′′ −−Fi−lt−er→ X⋆,
+
+where filtering may occur on H, on observables, or as a post-processing map on outputs (as
+declared by EY23).
+
+Workflow semantics (must be declared). EY25 recognizes two interop semantics with
+EY23:
+
+(FE1) generator-side filtering. Filter modifies the generator input (typically H):
+
+H ′ := F⋆(H) or H ′ := Φ(F⋆(H)),
+
+then Laudit is constructed from H ′.
+
+(FE2) output-side filtering. Laudit evolves X and EY23 filtering applies to resulting ob-
+jects/summaries.
+
+Predicate Compat(1)
+25,23 (space and domain).
+
+Compat(1)
+25,23 := (the filtered object and the evolved object live in compatible spaces under declared Calc/Trunc).
+
+Predicate Compat(2)
+25,23 (semantic declaration).
+
+Compat(2)
+25,23 := (workflow declares FE1 or FE2 and fixes ordering and affected object types).
+
+Predicate Compat(3)
+25,23 (numeric model alignment).
+
+Compat(3)
+25,23 := (NumericModelEY25 = NumericModelEY23) ∨ (declared deterministic coercion).
+
+Predicate Compat(4)
+25,23 (transcript alignment).
+
+Compat(4)
+25,23 := (EIF filtering affects generator or outputs, the transcript commitments bind to the filtered objects deterministically).
+
+Compatibility status.
+
+Compat(EY25,EY23) := Compat(1)
+25,23 ∧ Compat(2)
+
+25,23 ∧ Compat(3)
+25,23 ∧ Compat(4)
+
+25,23.
+
+If TRUE, mark OK∗.
+
+613
+
+
+
+LIOUV↔VPO: Validity Propagation and Audit Coupling
+
+EY24 defines V = C†C. EY25 composes with EY24 in two canonical modes:
+
+(VP1) penalty-in-generator (augmentation).
+
+H ′ := H + λV,
+
+then Laudit is generated from H ′ (G3a).
+
+(VP2) validity damping channel.
+
+LV := √γ C,
+
+then LV is included as a declared Lindblad channel (G3b).
+
+Predicate Compat(1)
+25,24 (EY24 binding).
+
+Compat(1)
+25,24 := (EY24Ref binds to a full EY24 SpecID and certificate commitment).
+
+Predicate Compat(2)
+25,24 (mode declaration).
+
+Compat(2)
+25,24 := (workflow declares VP1 or VP2, including ordering and whether V or C is used).
+
+Predicate Compat(3)
+25,24 (calculus compatibility).
+{
+
+Compat(3)
+25,24 := addition H + λV defined under Calc/Trunc and AdjointSpec, if VP1
+
+channel inclusion LV satisfies G2 bounds and ordering rules, if VP2
+
+Predicate Compat(4)
+25,24 (numeric model alignment).
+
+Compat(4)
+25,24 := (NumericModelEY25 = NumericModelEY24) ∨ (declared deterministic coercion).
+
+Compatibility status.
+
+Compat(EY25,EY24) := Compat(1)
+25,24 ∧ Compat(2)
+
+25,24 ∧ Compat(3)
+25,24 ∧ Compat(4)
+
+25,24.
+
+If TRUE, mark OK∗.
+
+LIOUV↔CGR: Coarse-Grain Evolution
+
+If R is a coarse-grain operator, there are two canonical semantics:
+
+(CG1) evolve-then-reduce.
+
+Xn+1 := E∆t(Xn), X̃n+1 := R(Xn+1).
+
+614
+
+
+
+(CG2) reduced evolution. Define a reduced generator G̃ and reduced evolution Ẽ∆t such
+that:
+
+X̃n+1 := Ẽ∆t(X̃n), X̃n := R(Xn).
+
+Predicate Compat(1)
+25,29 (semantic declaration).
+
+Compat(1)
+25,29 := (workflow declares CG1 or CG2, and fixes where reduction occurs relative to transcript).
+
+Predicate Compat(2)
+25,29 (invariant preservation). If reduction is claimed to preserve invari-
+
+ants used by transcript summaries, then:
+
+Compat(2)
+25,29 := (all declared preserved invariants remain valid under R within tolerance).
+
+Predicate Compat(3)
+25,29 (deterministic transcript under reduction).
+
+Compat(3)
+25,29 := (TranscriptSpec commits to objects in a way that is deterministic under the declared reduction semantics).
+
+Compatibility status.
+
+Compat(EY25,EY29) := Compat(1)
+25,29 ∧ Compat(2)
+
+25,29 ∧ Compat(3)
+25,29.
+
+If TRUE, mark OK∗.
+
+LIOUV↔INTW: Transporting Evolution Across Regimes
+
+If T1→2 transports objects between regimes, then an evolution in regime 1 can be related to an
+evolution in regime 2. Two canonical semantics are permitted:
+
+(TR1) conjugation of step map.
+
+E(2)
+∆t := T ◦ E(1)
+
+∆t ◦ T
+−1,
+
+where T is the superoperator induced by T on the chosen picture.
+
+(TR2) transport of generator. Transport generator objects (e.g. H, channels) and then
+build Laudit in regime 2.
+
+Predicate Compat(1)
+25,28 (semantic declaration).
+
+Compat(1)
+25,28 := (workflow declares TR1 or TR2 and provides required inverses/adjoints deterministically).
+
+Predicate Compat(2)
+25,28 (adjoint/calc coherence).
+
+Compat(2)
+25,28 := (AdjointSpec and Calc in both regimes are coherent with the EY28 mapping semantics).
+
+Predicate Compat(3)
+25,28 (transcript coherence).
+
+Compat(3)
+25,28 := (TranscriptSpec binds to the transported objects deterministically and preserves ordering/rounding).
+
+615
+
+
+
+Compatibility status.
+
+Compat(EY25,EY28) := Compat(1)
+25,28 ∧ Compat(2)
+
+25,28 ∧ Compat(3)
+25,28.
+
+If TRUE, mark OK∗.
+
+6.4 Mini Compatibility Matrix Row (EY25 Perspective)
+
+This minimal row is informative and must be backed by predicates above:
+
+EY23 EY24 EY25 EY26 EY27 EY28 EY29 EY30
+EY25 OK∗ OK∗ N/A OK∗ OK∗ OK∗ OK∗ OK∗
+
+Notes (informational).
+• EY25×EY26 is OK∗ because Floquet program tokens can generate deterministic step
+
+schedules or input sequences.
+
+• EY25×EY27 is OK∗ because commutant generators can be used as symmetry constraints
+or generator decompositions.
+
+• EY25×EY30 is OK∗ because Koopman export can map the audited evolution into observable-
+space representations; mapping must be declared.
+
+6.5 Interop Failure Codes (Required)
+
+Interop verification MUST use deterministic failure codes, at minimum:
+• FAIL_DOMAIN_MISMATCH
+
+• FAIL_CALC_MISMATCH
+
+• FAIL_NUMERICMODEL_MISMATCH
+
+• FAIL_TRANSCRIPT_MISMATCH
+
+• FAIL_INVARIANT_NOT_PRESERVED
+
+• FAIL_COMPAT_PREDICATE
+
+6.6 Chapter Summary
+
+This chapter provided minimal EY25 interoperability declarations, defining concrete compatibility
+predicates for composing Laudit with EY23 filtering, EY24 validity penalties, EY29 coarse-grain
+reduction, and EY28 transport across regimes. It also provided an EY25 mini compatibility-matrix
+row and fixed the required failure codes for interoperability failures.
+Chapter 7 next defines the baseline LIOUV-0 reference profile (a concrete SpecID instance with
+fixed generator class, discretization protocol, truncation schedule, transcript commitments, and
+certificate requirements).
+
+616
+
+
+
+7 LIOUV-0 Reference Profile and Example SpecID Instance
+
+7.1 Purpose
+
+Chapters 1–6 defined EY25 in full generality. This chapter provides a concrete, audit-friendly
+baseline configuration called LIOUV-0. LIOUV-0 is designed to be:
+
+• simple enough to verify by third parties without specialized solvers,
+• deterministic by construction (replayable transcript),
+• minimal in degrees of freedom (anti-smuggling),
+• and stable as a canonical meaning of “audit-native evolution” for Vol. No. IV.
+
+Rule. A LIOUV-0 instance MUST be fully specified by explicit constants (or hash commitments)
+and MUST NOT require instance-specific tuning.
+
+7.2 LIOUV-0 Summary (Normative)
+
+LIOUV-0 fixes:
+• picture: Pic = state (state-side evolution),
+• generator class: G1 commutator generator L(ρ) = −i[H, ρ],
+• discretization: D1 Forward Euler with explicit schedule binding,
+• transcript: full-state commitment every step (chained commitments allowed but must be
+
+fixed),
+• truncation: a fixed basis and cut rule with a fixed truncation schedule {Nℓ},
+• certificate: EY22-CCE with required checks L1–L8 (and L10 if interop claimed).
+
+Normative note. LIOUV-0 is intentionally conservative. It defines a clean replay baseline.
+Optimized profiles may replace D1 with RK2 or Trotter, or enable controlled dissipation, but
+MUST still remain deterministic and transcript-replayable.
+
+7.3 LIOUV-0 Generator Profile (G1) Details
+
+Admissible F{amily AG,∣LIOUV-0 }
+AG,LIOUV-0 := G = ( ∣
+
+H) ∣ H = H† under AdjointSpec, HRef is canonical or committed, BoundaryPolicy = BP0 .
+
+Fixed constants (LIOUV-0). The following MUST be fixed in SpecID:
+
+BP0, UnitsSpec0, HRefEncodingRule0.
+
+Self-adjointness check. For required truncation levels Nℓ, the verifier MUST check:
+
+∥HN −H†
+N ∥ℓ proxy ≤ εH ,
+
+ℓ
+
+with εH fixed in NumericModel. If exact fixed-point arithmetic is used, εH = 0.
+
+617
+
+
+
+7.4 LIOUV-0 Discretization Profile (D1) Details
+
+Disc0
+
+Disc0 := (StepType = D1, T0, ∆t0, Nsteps,0, GridRule0, CanonPoints0).
+
+Two-of-three binding (example normative pattern). LIOUV-0 fixes T0 and ∆t0, derives:
+
+Nsteps,0 := T0
+∆ .
+t0
+
+If not an integer under GridRule0, reject with FAIL_DISC_MISMATCH. Final partial steps
+are forbidden in LIOUV-0.
+
+Canonicalization points. CanonPoints0 MUST include:
+• after computing Φ(ρn) = −i[H, ρn] (optional in LIOUV-0; if enabled must be fixed),
+• after producing ρn+1 (required),
+• at any transcript commitment point (required).
+
+7.5 LIOUV-0 Truncation Profile
+
+Trunc0
+
+Trunc0 := (Basis0, CutRule0, BoundaryRule0, {Nℓ}Lℓ=1, CrossNPolicy0).
+
+Baseline requirements.
+• Basis0 MUST be declared and committed by hash if external.
+• CutRule0 MUST be deterministic.
+• BoundaryRule0 MUST be deterministic (no implicit padding).
+• {Nℓ} MUST be fixed and used consistently for H, ρ, and transcript objects when required.
+• CrossNPolicy0 MUST declare how (if at all) objects at different N are compared or
+
+aggregated.
+
+7.6 LIOUV-0 Transcript Profile
+
+TranscriptSpec0
+
+TranscriptSpec0 := (CommitType = full-state, HashAlg0, SerializeRule0, CommitRate = every step, ChainRule0).
+
+ChainRule. LIOUV-0 permits either:
+• ChainRule0 = none (independent per-step commitments), or
+• ChainRule0 = hash-chain (chained commitments).
+
+The choice MUST be fixed in SpecID.
+
+618
+
+
+
+SerializeRule. Serialization MUST use canonical encoding (EY22 Appendix A.1). If a com-
+pressed representation is used, the compression rule MUST be deterministic and committed.
+
+7.7 LIOUV-0 NumericModel (Minimal Deterministic Profile)
+
+LIOUV-0 requires a deterministic NumericModel sufficient to fix all replay degrees of freedom:
+• arithmetic type (fixed-point or deterministic float) for matrix products,
+• rounding policy and precision,
+• matrix multiplication order and accumulation order,
+• canonicalization points CanonPoints0,
+• tolerances εH , εstep (if approximate),
+• divergence bound Bdiv (optional; off by default in LIOUV-0).
+
+Recommended (informational). Use exact fixed-point for inputs/parameters (operator
+encodings) and deterministic float for step computations with canonical rounding.
+
+7.8 LIOUV-0 Certificate Requirements
+
+LIOUV-0 requires at minimum the checks:
+• L1 (CCE structural),
+• L2 (SpecID consistency),
+• L3 (no hidden inputs),
+• L4 (generator membership and bounds),
+• L5 (discretization protocol),
+• L6 (truncation protocol),
+• L7 (step replay),
+• L8 (transcript matching).
+
+Interop checks (L10) are required only if interop is claimed.
+
+7.9 Reference SpecID Instance (LIOUV-0 Template)
+
+The following is a template for a LIOUV-0 SpecID instance. Numeric constants are placeholders
+until locked.
+
+SpecID_EY25_LIOUV0 :=
+(
+ArtifactType = LIOUV,
+Pic = "state",
+G = {
+class: "G1-commutator",
+HRef: Hash(H) or Enc(H),
+units: "UnitsSpec0",
+
+619
+
+
+
+boundary: "BP0"
+},
+A_G = {
+class: "G1-commutator",
+require_self_adjoint: true,
+eps_H: 0 (or 1e-12),
+HRefEncodingRule: "canonical-or-committed"
+
+},
+Disc = {
+StepType: "D1-euler",
+bind: { T: 1.0, dt: 0.001, derive: "Nsteps=T/dt", final_partial: false },
+GridRule: { rounding: "reject-if-not-integer" },
+CanonPoints: ["after-step", "at-commit"]
+
+},
+Trunc = {
+Basis: Hash(basis0),
+CutRule: "cut0",
+BoundaryRule: "boundary0",
+N: [256, 512, 1024],
+CrossNPolicy: "none"
+
+},
+NumericModel = {
+arithmetic: "det-float-or-fixed",
+rounding: { mode: "nearest", precision: 64 },
+matmul: { order: "row-major", accumulate: "sequential" },
+tolerances: { eps_H: 1e-12, eps_step: 1e-10 },
+divergence: null
+
+},
+TranscriptSpec = {
+CommitType: "full-state",
+HashAlg: "sha256",
+SerializeRule: "EY22-CCE",
+CommitRate: "every-step",
+ChainRule: "hash-chain"
+
+},
+Cert = {
+schema: "EY22-CCE",
+required_checks: ["L1","L2","L3","L4","L5","L6","L7","L8"]
+
+},
+Interop = {
+allowed_forms: ["C4","C1"],
+compat: {
+EY23: "Compat_25_23",
+EY24: "Compat_25_24",
+EY28: "Compat_25_28",
+EY29: "Compat_25_29"
+
+}
+},
+Version = "VID-2026-02"
+)
+
+620
+
+
+
+Rule. Once LIOUV-0 is published, all placeholders MUST be replaced by fixed values (or hash
+commitments) and the Version MUST be treated as immutable for that meaning.
+
+7.10 Chapter Summary
+
+This chapter defined LIOUV-0, a concrete baseline profile for EY25 designed for deterministic
+replay and third-party auditability. It fixed the default generator class (G1 commutator), baseline
+discretization (Euler), fixed truncation and transcript profiles, required certificate checks, and a
+reference SpecID instance template.
+
+Next. Chapter 8 fixes the publication boundary and non-claims for EY25 and states licensing
+intent, consistent with Vol. No. IV.
+
+8 Publication Boundary, Non-Claims, and Licensing Intent
+
+8.1 Purpose
+
+EY25 makes “dynamics” publishable as an auditable artifact. That power also creates a common
+failure mode: people read an evolution protocol as a claim about truth, correctness, or security.
+This chapter fixes:
+
+• what MUST be public for an EY25 publication,
+• what EY25 explicitly does not claim,
+• and the QFC-consistent licensing intent for implementations and derivative catalogs.
+
+8.2 Publication Boundary (Normative)
+
+Rule (what must be public). An EY25 publication MUST include, at minimum:
+• the full SpecIDEY25 tuple,
+• the canonical encoding (or hash commitment) of the generator G,
+• canonical encodings (or commitments) for all referenced operators/channels (e.g. H, {Lk},
+C, V , EY24Ref),
+
+• the full Disc object (step type, schedule binding, ordering, canonicalization points),
+• the full Trunc object (basis, cut rule, boundary rule, required truncation levels),
+• the full NumericModel (rounding, ordering, tolerances, aggregation, canonical encoding
+
+rules),
+• the full TranscriptSpec (commit type, serialization, hash algorithm, commit rate, chaining),
+• the transcript commitments Tx at all required commitment points,
+• and the certificate πLIOUV with required check identifiers.
+
+Rule (no hidden solver degrees of freedom). Any choice that can change the evolution
+output MUST be included in SpecID or committed by hash. In particular:
+
+621
+
+
+
+• adaptive step size is forbidden unless the schedule is fully specified as a deterministic
+function of public inputs,
+
+• any tolerance must be explicit and fixed,
+• any randomness must be seeded deterministically and the seed must be public/committed.
+
+Rule (transcript is part of the publication). If an EY25 result is cited as an artifact-derived
+claim (trajectory, invariant, regime classification), then the transcript commitments MUST be
+published at the declared rate. Claims without transcript commitments MUST be treated as
+non-audited narratives.
+
+Rule (commitment for external objects). If the instance references external objects (basis
+definitions, generator catalogs, datasets, code snapshots), those objects MUST be committed by
+hash according to EY22 Appendix A.1.
+
+8.3 Non-Claims (Explicit)
+
+EY25 explicitly does not claim the following:
+
+NC1: Physical Correctness
+
+EY25 does not claim that the chosen generator G describes physical reality, nor that the resulting
+evolution is the “true” time evolution of any system. EY25 only claims:
+
+• the artifact is well-defined under SpecID,
+• the verifier checks pass deterministically,
+• and replay reproduces the transcript commitments under NumericModel.
+
+NC2: Numerical Optimality
+
+EY25 does not claim that the chosen discretization is numerically optimal, stable, or efficient. A
+method can be audit-native and still be a poor integrator. Optimization is outside the baseline
+contract (though future profiles may standardize it).
+
+NC3: Security Guarantees Beyond Declared Checks
+
+EY25 does not claim cryptographic security, adversarial robustness, or protection against malicious
+producers beyond what is explicitly covered by:
+
+• membership checks for G,
+• transcript commitments and deterministic replay,
+• and explicit interop predicates.
+
+NC4: Equivalence of Pictures and Semantics
+
+EY25 does not claim that state-side and observable-side evolution are equivalent in all truncation
+schemes or numeric models. Pic is part of SpecID, and workflows MUST not conflate them.
+
+622
+
+
+
+NC5: Completeness of the Transcript
+
+A transcript commitment proves replay under the declared commitment policy. If TranscriptSpec
+commits only to summaries, EY25 does not claim full-state replayability. Any claim about full
+trajectories MUST publish full-state commitments at the required rate.
+
+8.4 Responsible Use and Misuse Boundary
+
+Rule. EY25 SHOULD be used to publish evolutions as reproducible artifacts:
+• publish SpecID and all committed objects,
+• publish transcript commitments,
+• and allow third parties to replay and dispute both the generator choice and the discretization
+
+choice.
+
+Misuse examples (non-normative).
+• Publishing a trajectory plot without publishing transcript commitments.
+• Claiming physical or security guarantees from auditability alone.
+• Hiding step-size adaptation or tolerances behind “implementation details”.
+• Using non-canonical libraries for matrix exponentials without pinning the algorithm and
+
+rounding rules.
+
+8.5 Licensing Intent (QFC-Consistent)
+
+EY25 is part of the QFC operator suite. The intent is that the specification remains public and
+auditable, while enabling controlled licensing of implementations or derivative operator catalogs
+if desired.
+
+Normative statement of intent.
+• The definitions, SpecID schemas, transcript rules, and verifier requirements are intended to
+
+be publicly readable and reusable.
+• Implementations may be licensed under terms chosen by the project (open, dual-license, or
+
+commercial), provided they preserve auditability (SpecID + commitments + transcript +
+checks).
+
+• Trademark and naming conventions (QFC, Vol. No. IV, EY-IDs, artifact names) may be
+governed separately from the text license.
+
+Rule (no audit stripping). No license arrangement may remove the requirement to publish
+SpecID, commitments, and transcript commitments for any claim that relies on EY25.
+
+8.6 Chapter Summary
+
+This chapter fixed the publication boundary for EY25 and listed explicit non-claims: no claims
+of physical correctness, numerical optimality, or security beyond declared checks; no implicit
+equivalence of pictures; and no full-state replay claim without full-state commitments. It also
+
+623
+
+
+
+stated QFC-consistent licensing intent: keep the spec auditable and public while allowing
+implementation licensing provided auditability is preserved.
+
+Next. With EY25 complete, Vol. No. IV proceeds to EY26 (Floquet Program Token UF ),
+which packages deterministic, replayable discrete-time programs that can generate data for EY23
+probing and can be audited under the same transcript conventions.
+
+624
